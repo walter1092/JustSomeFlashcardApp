@@ -4,9 +4,10 @@
     <!--
     NOTICE TO ANY AI EDITING THIS FILE. Read this before changing anything.
 
-    What it is: one HTML file, no build step, no server. Copies of it run many decks. The FILE NAME
-    decides the deck (MA3006.html is deck MA3006). Cards are NOT in this file: they live in the
-    browser's IndexedDB, database "flashcards_db", store "decks", one record per deck.
+    What it is: one HTML file, no build step, no server. The FILE NAME decides the deck (MA3006.html
+    is deck MA3006), and ?deck=NAME after the address shows another deck in the same file. Cards are
+    NOT in this file: they live in the browser's IndexedDB, database "flashcards_db", store "decks",
+    one record per deck.
 
     Rules
     1. Do what was asked and nothing else. Keep every existing feature, element id, function name and
@@ -23,7 +24,9 @@
        run it as code. Formulas for graphs go through compilePlotExpr, not eval or new Function.
     6. Card text can hold LaTeX ($...$), **bold** key points with a|b synonyms, and live graphs
        written as [[plot: sin(x) & x^2 - 4 | x: -5..5 | title: Two curves]].
-    7. Before handing it back: open it with an older deck, check the console is clean, and make the
+    7. Never save before the deck has loaded (deckLoaded). Saving stores the whole deck, so a save
+       during startup would replace every card with nothing.
+    8. Before handing it back: open it with an older deck, check the console is clean, and make the
        Tutorial (renderTutorial) match what changed.
     -->
     <meta charset="UTF-8">
@@ -982,8 +985,8 @@
 
         /* ---- All decks window ---- */
         .card-section:empty { display: none; }
-        .gender-der { color: #1864ab; font-weight: 700; } .gender-die { color: #c2255c; font-weight: 700; } .gender-das { color: #2b8a3e; font-weight: 700; }
-        .flashcard .gender-der { color: #74c0fc; } .flashcard .gender-die { color: #faa2c1; } .flashcard .gender-das { color: #69db7c; }
+        .gender-m { color: #1864ab; font-weight: 700; } .gender-f { color: #c2255c; font-weight: 700; } .gender-n { color: #2b8a3e; font-weight: 700; }
+        .flashcard .gender-m { color: #74c0fc; } .flashcard .gender-f { color: #faa2c1; } .flashcard .gender-n { color: #69db7c; }
         .match-item.selected [class^="gender-"], .match-item.matched [class^="gender-"] { color: inherit; }
         .storage-pill { margin: 0 12px; font-family: inherit; font-size: 13px; text-align: left; color: #c2255c; background: #fff0f3; padding: 6px 14px; border: 1px solid transparent; border-radius: 16px; font-weight: 600; cursor: pointer; }
         .storage-pill:hover { border-color: #c2255c; }
@@ -999,6 +1002,17 @@
         .deck-row dt { color: #6c757d; }
         .deck-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
         .deck-row-place { font-size: 12.5px; color: #6c757d; overflow-wrap: anywhere; line-height: 1.4; }
+        .deck-row-name em.lang { background: #fff0f6; color: #a61e4d; }
+        .deck-row-acts a.settings-btn { text-decoration: none; display: inline-block; text-align: center; }
+        .deck-new { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0 4px; border-top: 1px solid #e3e6ea; font-size: 14px; }
+        .deck-new input { flex: 1 1 160px; max-width: 260px; margin: 0; padding: 7px 10px; font-size: 14px; }
+        .deck-new .settings-btn { padding: 7px 14px; font-size: 13px; }
+        .deck-hint a { color: #1864ab; font-weight: 600; }
+        .deck-moved { margin-top: 6px; } .deck-moved summary { cursor: pointer; }
+        .two-tabs { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 24, 40, 0.72); }
+        .two-tabs[hidden] { display: none; }
+        .two-tabs > div { max-width: 460px; padding: 24px 26px; border-radius: 10px; background: #fff; color: #1a1a2e; font-size: 15.5px; line-height: 1.55; text-align: center; }
+        .two-tabs p { margin: 0 0 16px; }
         .deck-row-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
         .deck-row-acts .settings-btn { padding: 6px 14px; font-size: 13px; }
         .deck-row-acts.asking { grid-column: 1 / -1; padding: 10px 14px; border-radius: 8px; background: #fff5f5; }
@@ -1475,6 +1489,7 @@
 
         <div class="deck-id-line">
             Deck ID: <strong id="deckIdLabel">—</strong> <span id="deckIdSource"></span>
+            <button type="button" class="session-stop" id="deckTypeBtn" style="font-size:13px; margin-left:6px;" onclick="openSettingsModal(); showAdvTab('study');" title="Change the deck type in Advanced, Study">Subject deck</button>
             <button type="button" class="session-stop" style="font-size:13px; margin-left:6px;" onclick="openDecksWindow()">All decks</button>
             <div class="deck-hint" id="deckHint"></div>
             <div class="deck-rescue" id="deckRescue" style="display:none;">
@@ -1523,6 +1538,14 @@
             </div>
         </div>
 
+        <!-- SAME DECK IN TWO TABS -->
+        <div class="two-tabs" id="twoTabs" role="alertdialog" aria-labelledby="twoTabsText" hidden>
+            <div>
+                <p id="twoTabsText"></p>
+                <button type="button" class="settings-btn" id="twoTabsAnyway">Open it here anyway</button>
+            </div>
+        </div>
+
         <!-- ALL DECKS -->
         <div class="modal-overlay" id="decksModal" onclick="if (event.target === this) closeDecksWindow()">
             <div class="modal-content decks-content" role="dialog" aria-modal="true" aria-labelledby="decksHeading">
@@ -1532,6 +1555,11 @@
                 </div>
                 <div class="syn-help" id="decksSummary"></div>
                 <div id="decksList"></div>
+                <form class="deck-new" onsubmit="openNewDeck(event)">
+                    <label for="deckNewName">New deck</label>
+                    <input type="text" id="deckNewName" placeholder="e.g. MA4002" maxlength="60" required>
+                    <button type="submit" class="settings-btn">Create</button>
+                </form>
             </div>
         </div>
 
@@ -1618,7 +1646,8 @@
                             <button type="button" class="settings-btn" style="border-color:var(--accent, #0f3460); color:var(--accent, #0f3460); font-weight:600;" onclick="checkEngineUpdate(false)">🚀 Check App Update</button>
                             <button type="button" class="settings-btn" id="btnRevertEngine" onclick="revertPreviousEngine()" disabled title="Restores the previous HTML version saved before your last update">⏪ Revert (1 Ver)</button>
                         </div>
-                        <div class="adv-note" id="engineUrlStatus">This file: <strong id="localVersionLabel">—</strong>. The build is worked out from the code itself, so nothing has to be numbered by hand. Updates download already renamed to match this deck.</div>
+                        <div class="adv-note" id="engineUrlStatus">This file is build <strong id="localVersionLabel">—</strong>.</div>
+                        <div class="adv-note"><b>How updates are tracked:</b> the build code above is worked out from the app's own code. Once a week it is compared with the file behind the link. Same code means nothing to do. Different code, with a newer push, shows a banner that offers the update. To publish an update, push the file: there is no number to change.</div>
                     </div>
                     <div class="settings-group">
                         <div class="settings-group-title">☁️ GitHub / Cloud Deck Sync (Card Updates)</div>
@@ -1752,7 +1781,7 @@
     //  bottom of the page next to the data buttons, so you can always check.
     //
     // ==========================================================================
-    const APP_VERSION = '2026.12.28';              // Only a label. The GitHub check compares the code itself, so this never has to be changed
+    const APP_VERSION = '2026.12.28';              // Only read by copies from before 28 Dec 2026. Newer ones compare the code itself, so this never has to change
 
     const SUBJECT = {
         // --- Identity ---
@@ -1800,11 +1829,14 @@
     // What changed, newest first, in plain words. Shown in the Tutorial. Anyone editing
     // this file, person or AI, adds one line at the top.
     const CHANGELOG = [
+        ['2026-12-30', 'Fixed: a deck that took a moment to load could be saved as empty by the weekly GitHub check. Nothing is saved now until the deck has loaded.'],
+        ['2026-12-30', 'All decks opens any deck in the app file you are using, so a deck needs no HTML file of its own and moved files no longer matter. New decks can be made there too.'],
+        ['2026-12-30', 'Every deck is now a Subject deck or a Language deck. Only Language decks colour der, die and das or ask for the word from its meaning.'],
+        ['2026-12-30', 'A deck that is already open in another tab says so, instead of the two tabs overwriting each other.'],
         ['2026-12-28', 'Fresh Start, Fast Recap and Find What I Forgot, for coming back to a deck after a break.'],
         ['2026-12-28', 'Sessions mix card types, so open-ended cards are no longer left until after every concept card.'],
         ['2026-12-28', 'A missed open-ended card offers the concept card behind it. Missed cards come back after about eight others.'],
         ['2026-12-28', 'All decks window: open, export or delete any deck in this browser, and load cards left by the first German app.'],
-        ['2026-12-28', 'Concept cards can show the explanation first (English to German, for example), and German decks can colour der, die and das.'],
         ['2026-12-28', 'New graph window with a zoom box, cm-per-unit scales, graph paper, a movable caption and live graphs inside card text.'],
         ['2026-12-28', 'Notes sit in a coloured box. Edit a card in the middle of a session. Print selected cards. Chapter descriptions.'],
         ['2026-12-28', 'Study buttons say exactly how many cards they hold and whether FYI cards are included.'],
@@ -1858,19 +1890,21 @@
             baseGood:             1,     // ... when rated Good
             baseEasy:             2      // ... when rated Easy
         },
+        deck: {
+            mode:          'subject'     // 'subject' | 'language' (articles coloured, words asked from either side)
+        },
         session: {
             order:         'mixed',      // 'mixed' | 'oeq' (open-ended first) | 'concepts' (concepts first, as it used to be)
             recapSize:     15,           // cards in a Fast Recap
             includeFyi:    false,        // whether the practice buttons (Study All, Concepts...) count FYI cards; recaps never do
-            front:         'term'        // which side of a concept card shows first: 'term' | 'explanation' | 'mix'
+            front:         'term'        // language decks only, which side shows first: 'term' | 'explanation' | 'mix'
         },
         display: {
             showDueByType: false,        // due-count breakdown by card type, toggled by keys.toggleDueByType
             hidePattern: false,          // hide the moving background pattern (picture or plain colour only)
             noteColor: '#e03131',        // the box around notes
             noteStyle: 'box',            // 'box' | 'outline' | 'bar'
-            imageHeight: 200,            // tallest a card picture is drawn (px) before you click to enlarge it
-            genderColors: false          // German decks: der blue, die pink, das green
+            imageHeight: 200             // tallest a card picture is drawn (px) before you click to enlarge it
         },
         background: {                    // the look; defaults reproduce the original fixed values exactly
             style:          SUBJECT.background.style,
@@ -1936,12 +1970,14 @@
     // setting. clampConfig() uses the same ranges, so the editor and a loaded
     // or imported file are held to identical limits. Order here is display order.
     const CONFIG_SPEC = {
+        'deck.mode':         { group: 'main', label: 'Deck type', kind: 'choice', options: [['subject', 'Subject'], ['language', 'Language']],
+            help: 'A Language deck colours der, die and das (and el and la), and can ask for a word from either side. A Subject deck does neither.' },
+        'session.front':     { group: 'main', onlyIn: 'language', label: 'Show first', kind: 'choice', options: [['term', 'The word'], ['explanation', 'The meaning'], ['mix', 'Either']],
+            help: 'The meaning first makes you recall the word, English to German for example. A card whose meaning gives its word away always shows the word.' },
         'session.order':     { group: 'main', label: 'Card order in a session', kind: 'choice', options: [['mixed', 'Mixed'], ['oeq', 'Open-ended first'], ['concepts', 'Concepts first']],
             help: 'Mixed spreads every card type evenly from start to finish. Concepts first leaves all the open-ended cards until the end.' },
         'session.recapSize': { group: 'main', label: 'Fast Recap size', kind: 'range', min: 5, max: 40, step: 5, boxStep: 1, unit: 'cards',
             help: 'Up to a third are cards you found easy, then never done, then shaky.' },
-        'session.front':     { group: 'main', label: 'Concept cards show first', kind: 'choice', options: [['term', 'The term'], ['explanation', 'The explanation'], ['mix', 'Either']],
-            help: 'Explanation first makes you recall the term, such as English to German. A card whose explanation gives its term away always shows the term.' },
         'srs.maxIntervalDays': { group: 'main', label: 'Interval cap', kind: 'range', min: 3, max: 30, step: 1, boxStep: 1, unit: 'days', recommend: 14,
             help: 'Longest a card can wait between reviews. Up to 14 is recommended; 30 is the limit.' },
         'srs.masteredDays':    { group: 'main', label: 'Mastered at', kind: 'range', min: 1, max: 'cap', step: 1, boxStep: 1, unit: 'days', follow: 'srs.masteredFollowsCap',
@@ -1980,7 +2016,6 @@
         'display.imageHeight': { group: 'more', section: 'Notes and pictures', label: 'Picture height on cards', kind: 'range', min: 120, max: 600, step: 10, boxStep: 1, unit: 'px',
             help: 'Clicking a picture still opens it full size.' },
 
-        'display.genderColors': { group: 'more', section: 'Display', label: 'Colour der, die and das', kind: 'toggle', toggleText: 'Blue, pink and green, for German decks' },
         'display.showDueByType': { group: 'more', section: 'Display', label: 'Due counts by type', kind: 'toggle', toggleText: 'Show under the stats',
             help: 'Also toggled by its hotkey or by clicking Due Today.' },
 
@@ -2034,6 +2069,13 @@
             }
         });
         return out;
+    }
+
+    // The article colours were a switch of their own for two days. That switch is now the deck type.
+    function fillConfig(saved) {
+        const cfg = mergeConfig(DEFAULT_CONFIG, saved);
+        if (saved && saved.display && saved.display.genderColors && !(saved.deck && saved.deck.mode)) cfg.deck.mode = 'language';
+        return clampConfig(cfg);
     }
 
     function getPath(obj, path) {
@@ -2104,7 +2146,7 @@
             idLabel.textContent = DECK_NS;
             const configured = String(SUBJECT.code || '').trim().toUpperCase() !== 'TEMPLATE';
             document.getElementById('deckIdSource').textContent =
-                configured ? '(set in the SUBJECT block)' : '(taken from the filename)';
+                IS_GUEST ? `(open in ${appFileName()})` : configured ? '(set in the SUBJECT block)' : '(taken from the filename)';
         }
     }
 
@@ -2123,14 +2165,14 @@
     function deckTitle() {
         const m = loadDeckMeta();
         if (m.title != null && String(m.title).trim()) return m.title;
-        const configured = String(SUBJECT.title || '').trim();
+        const configured = IS_GUEST ? '' : String(SUBJECT.title || '').trim();
         if (configured && configured !== 'Flashcards Template') return configured;
         return prettyDeckName() || 'Flashcards';
     }
     function deckSubtitle() {
         const m = loadDeckMeta();
         if (m.subtitle != null) return m.subtitle;
-        const configured = String(SUBJECT.subtitle || '').trim();
+        const configured = IS_GUEST ? '' : String(SUBJECT.subtitle || '').trim();
         if (configured && configured !== 'Edit SUBJECT block to configure') return configured;
         return '';
     }
@@ -2193,36 +2235,19 @@
     }
 
     async function updateDeckHint() {
-        const hint   = document.getElementById('deckHint');
-        const rescue = document.getElementById('deckRescue');
+        const hint = document.getElementById('deckHint'), rescue = document.getElementById('deckRescue');
         if (!hint || !rescue) return;
-
-        // Only offer the rescue while this deck is still empty, so it can't
-        // silently duplicate cards into a deck you have already filled in.
-        if (flashcards.length > 0) {
-            hint.textContent = '';
-            rescue.style.display = 'none';
-            return;
-        }
-        const others = await otherDeckIds();
-        if (!others.length) {
-            hint.textContent = '';
-            rescue.style.display = 'none';
-            return;
-        }
-        hint.textContent = 'Renaming a file changes its deck ID, so older cards can end up parked under the old name.';
-        document.getElementById('deckRescueText').textContent =
-            `This deck is empty, but there are cards saved under another deck ID in this browser. ` +
-            `Copy them into ${DECK_NS}, then delete anything that belongs to a different subject.`;
-        const sel = document.getElementById('deckRescueSelect');
-        sel.innerHTML = '';
-        others.forEach(d => {
-            const opt = document.createElement('option');
-            opt.value = `${d.source}:${d.ns}`;
-            opt.textContent = `${d.ns} — ${d.count} cards${d.source === 'ls' ? ' (old storage)' : ''}`;
-            sel.appendChild(opt);
-        });
-        rescue.style.display = 'flex';
+        // Only while this deck is empty, so cards can't be copied into one you have already filled in.
+        const others = flashcards.length ? [] : await otherDeckIds();
+        hint.innerHTML = '';
+        rescue.style.display = 'none';
+        if (!others.length) return;
+        const known = others.filter(d => /^[\w-]+$/.test(d.ns)).sort((a, b) => a.ns.localeCompare(b.ns, undefined, { numeric: true }));
+        hint.innerHTML = `This deck is empty. ${known.length ? 'Open one of yours: ' + known.map(d => `<a href="${escapeHtml(deckUrl(d.ns))}">${escapeHtml(d.ns)}</a> (${d.count})`).join(', ') + '.' : ''}
+            <details class="deck-moved"><summary>Did you rename a file?</summary></details>`;
+        document.getElementById('deckRescueText').textContent = `The deck name comes from the file name, so renaming a file starts an empty deck. You can copy the cards over from the old name into ${DECK_NS}.`;
+        document.getElementById('deckRescueSelect').innerHTML = others.map(d => `<option value="${escapeHtml(`${d.source}:${d.ns}`)}">${escapeHtml(d.ns)}, ${nCards(d.count)}${d.source === 'ls' ? ' (old storage)' : ''}</option>`).join('');
+        hint.querySelector('.deck-moved').addEventListener('toggle', e => { rescue.style.display = e.target.open ? 'flex' : 'none'; });
     }
 
     // Copies cards and chapters from another deck's storage into this one. The source is
@@ -2295,7 +2320,14 @@
         return 'TEMPLATE';
     }
 
-    const DECK_NS              = deriveDeckNamespace();
+    // Cards live in the browser, not in the HTML file, so any copy of the app can show any deck:
+    // test.html?deck=MA2009 is deck MA2009. All decks opens them this way, which is why a deck
+    // needs no HTML file of its own and nothing breaks when files are moved.
+    const FILE_NS              = deriveDeckNamespace();
+    const ASKED_NS             = (() => { try { return (new URLSearchParams(location.search).get('deck') || '').trim().slice(0, 120); } catch (e) { return ''; } })();
+    const IS_GUEST             = !!ASKED_NS && ASKED_NS !== FILE_NS && !/^__|::/.test(ASKED_NS);
+    const DECK_NS              = IS_GUEST ? ASKED_NS : FILE_NS;
+    let   deckFileUrl          = '';   // this deck's own HTML file, if it has been opened from one
     const STORAGE_KEY_CARDS    = `flashcards_${DECK_NS}`;
     const STORAGE_KEY_CHAPTERS = `chapters_${DECK_NS}`;
     const STORAGE_KEY_BG       = `customBg_${DECK_NS}`;
@@ -2312,6 +2344,9 @@
     const DB_NAME = 'flashcards_db';
     const DB_STORE = 'decks';
     let _db = null;
+    let deckLoaded = false;             // nothing may be saved until this is true, or an unread deck would be stored as empty
+    let deckIsLoaded;
+    const whenDeckLoaded = new Promise(resolve => { deckIsLoaded = resolve; });
 
     // Per-deck settings cached in memory so the rest of the app stays
     // synchronous; changes write through to the database via saveData().
@@ -2432,7 +2467,7 @@
             advTab:   advTab,
             patternBefore: deckPatternBefore,
             round:    deckRound,      // the fresh start in progress, if any
-            fileUrl:  hereUrl()       // where this deck's HTML file is, for the All decks window
+            fileUrl:  deckFileUrl     // this deck's own HTML file, if it has been opened from one
         };
     }
 
@@ -2482,6 +2517,7 @@
 
     function saveData() {
         const prevPrintsSize = _cardPrints.size;
+        if (!deckLoaded) return;
         stampChanges();
         if (!_db) return;
         if (_cardPrints.size !== prevPrintsSize || editingCardId !== null) {
@@ -2529,7 +2565,7 @@
         if (bgRec && (typeof bgRec.bg === 'string' || bgRec.bg === null)) deckBg = bgRec.bg;
         else if (deckBg) await idbPut({ ns: DECK_NS + '::bg', bg: deckBg });   // older deck: move its picture out
         deckMarkMode = OEQ_MARK_MODES[rec.markmode] ? rec.markmode : 'concept';
-        const mergedCfg = clampConfig(mergeConfig(DEFAULT_CONFIG, rec.config));
+        const mergedCfg = fillConfig(rec.config);
         const cfgChanged = JSON.stringify(mergedCfg) !== JSON.stringify(rec.config || null);
         deckConfig = mergedCfg;
         // An empty list is a valid choice (you deleted them all), so only a
@@ -2553,7 +2589,10 @@
         resetCardPrints();
 
         if (deckBg) setBgImage(deckBg);
-        const moved = rec.fileUrl !== hereUrl();
+        deckLoaded = true;
+        deckIsLoaded();
+        deckFileUrl = IS_GUEST ? (rec.fileUrl || '') : hereUrl();
+        const moved = (rec.fileUrl || '') !== deckFileUrl;
         if (created || cfgChanged || !hadSynonyms || moved) { await idbPut(currentRecord()); } // persist migrated/seeded state, the filled-in config, or a new file location
     }
 
@@ -2743,6 +2782,7 @@
         b.style.setProperty('--note-ink', light ? '#1a1a1a' : '#ffffff');
         b.style.setProperty('--img-h', D.imageHeight + 'px');
         b.dataset.note = D.noteStyle;
+        document.getElementById('deckTypeBtn').textContent = isLanguageDeck() ? 'Language deck' : 'Subject deck';
     }
 
     // Renders KaTeX inside an element after innerHTML has been set.
@@ -5340,7 +5380,7 @@
         } else {
             typeEl.textContent = '📖 Concept';
             setHtml(contentEl, cardSwapped
-                ? `<div class="${card.explanation.length > 90 ? 'concept-explanation' : 'concept-title'}">${formatText(card.explanation)}</div><div class="sweep-ask">Which term is this?</div>`
+                ? `<div class="${card.explanation.length > 90 ? 'concept-explanation' : 'concept-title'}">${formatText(card.explanation)}</div><div class="sweep-ask">Which word is this?</div>`
                 : `<div class="concept-title">${tintArticles(formatText(card.term))}</div>${cardImagesHtml(card, 'front')}`);
         }
         if (sweep) contentEl.insertAdjacentHTML('beforeend', '<div class="sweep-ask">Could you answer this without looking?</div>');
@@ -5379,17 +5419,20 @@
     // Shared "back" for concept cards, used by the plain flip.
     let cardSwapped = false;   // the concept card on screen shows its explanation first
     function swapSides(card) {
-        const want = deckConfig.session.front;
+        const want = isLanguageDeck() ? deckConfig.session.front : 'term';
         if (want === 'term' || sessionKind === 'sweep' || !card || card.type !== 'concept' || !card.term || !card.explanation) return false;
         const name = String(card.term).toLowerCase().replace(/^(der|die|das|the|an?)\s+/, '').trim();
         if (name.length > 2 && card.explanation.toLowerCase().includes(name)) return false;   // the answer would be on screen
         return want === 'explanation' || Math.random() < 0.5;
     }
-    // der, die and das with the word after them, in one colour each. Works on text that
-    // formatText has already made safe. (No lookbehind: older iPhones can't read it.)
+    const isLanguageDeck = () => deckConfig.deck.mode === 'language';
+    // In a language deck, an article and the word after it in the colour of its gender. Works on
+    // text that formatText has already made safe. (No lookbehind: older iPhones can't read it.)
+    // Spanish plurals are left out, because "las" and "los" are ordinary German words.
+    const ARTICLE_GENDER = { der: 'm', die: 'f', das: 'n', el: 'm', la: 'f' };
     function tintArticles(html) {
-        if (!deckConfig.display.genderColors) return html;
-        return html.replace(/(^|[^A-Za-zÄÖÜäöüß])([Dd](?:er|ie|as))(?=\s)(\s+[A-Za-zÄÖÜäöüß]+)?/g, (m, before, article, word) => `${before}<span class="gender-${article.toLowerCase()}">${article}${word || ''}</span>`);
+        if (!isLanguageDeck()) return html;
+        return html.replace(/(^|[^A-Za-zÀ-ÿ])([Dd](?:er|ie|as)|[Ee]l|[Ll]a)(?=\s)(\s+[A-Za-zÀ-ÿ]+)?/g, (m, before, article, word) => `${before}<span class="gender-${ARTICLE_GENDER[article.toLowerCase()]}">${article}${word || ''}</span>`);
     }
     function conceptBackHtml(card) {
         let html = cardSwapped && card === currentCard ? `<div class="concept-title">${tintArticles(formatText(card.term))}</div>${cardImagesHtml(card, 'front')}` : `<div class="concept-explanation">${formatText(card.explanation)}</div>`;
@@ -5925,9 +5968,11 @@
             : ' Repeated Hards do not shrink the card, because that rule is switched off in your settings.';
         const sections = [
             ['Your decks and where cards are saved', `
-                <p>Each module is its own copy of this file, and the file name sets the deck: <code>MA3006.html</code> is deck MA3006. To start a new module, copy the file, rename it to the module code and open it. Nothing inside needs editing. The deck ID is shown at the bottom of the page.</p>
+                <p>Each module is its own copy of this file, and the file name sets the deck: <code>MA3006.html</code> is deck MA3006. To start a new module, make it under <b>All decks</b>, or copy the file, rename it to the module code and open it. Nothing inside needs editing. The deck ID is shown at the bottom of the page.</p>
                 <p>Cards are saved in this browser's local database (IndexedDB), not inside the HTML file. Replacing an older HTML file with a newer template of the same name automatically keeps your cards. Quick Save is your backup, so use it regularly.</p>
-                <p><b>All decks</b> (at the bottom of the page, or the pink box in Advanced) lists every deck in this browser with its cards due and when you last studied it. From there you can open, export or delete any of them. Cards left by an older app, such as the first German one, have a <b>Load</b> button that copies them into the deck you have open. A deck's location is noted when you open it, so open each one once after updating.</p>`],
+                <p><b>All decks</b> (at the bottom of the page, or the pink box in Advanced) lists every deck in this browser with its cards due and when you last studied it. From there you can open, export or delete any of them, or make a new one. Cards left by an older app, such as the first German one, have a <b>Load</b> button that copies them into the deck you have open.</p>
+                <p><b>One file is enough.</b> Cards live in the browser and not in the HTML file, so <b>Open</b> shows any deck in the file you are using. It doesn't matter where the other files are, and only this one needs updating. Separate files named after a module still work the same as before.</p>
+                <p><b>Subject or Language?</b> Every deck is one or the other, set under Advanced → Study and shown at the bottom of the page. A Language deck colours der, die and das (and el and la) and can ask for the word from its meaning. A Subject deck does neither.</p>`],
             ['Coming back after a break', `
                 <p>No card waits longer than ${escapeHtml(String(S.maxIntervalDays))} days, so after a break the whole deck is due at once. <b>Fresh Start</b> (top right, and offered by itself after ${AWAY_DAYS} days away) puts that at zero and counts how much of the deck you have rechecked. Nothing is wiped: ratings, streaks and notes stay, and each card returns to normal scheduling once it is rechecked.</p>
                 <p><b>Fast Recap</b> is a short session of ${escapeHtml(String(deckConfig.session.recapSize))}: cards you found easy, then ones you have never done, then shaky ones, with open-ended cards mixed in. It also works without a fresh start.</p>
@@ -5944,7 +5989,7 @@
                 <p>One side of a card can hold several pictures. Each has its own Remove.</p>`],
             ['Studying and rating', `
                 <p>On the Study tab, pick a target chapter (or All Chapters). The top row shows <b>Review Due</b>, plus dedicated <b>Due Concepts</b>, <b>Due Quizzes</b>, and <b>Due Open-Ended</b> buttons whenever those types have cards due. If you filtered to a single chapter, an <b>⚡ All Chapters Due</b> button also appears for fast full-deck review.</p>
-                <p>Card types are ${{ mixed: 'mixed evenly through a session', oeq: 'ordered with open-ended first', concepts: 'ordered with concepts first' }[deckConfig.session.order]}. Concept cards show ${{ term: 'the term first', explanation: 'the explanation first', mix: 'either side first' }[deckConfig.session.front]}. Change both under Advanced → Study.</p>
+                <p>Card types are ${{ mixed: 'mixed evenly through a session', oeq: 'ordered with open-ended first', concepts: 'ordered with concepts first' }[deckConfig.session.order]}. ${isLanguageDeck() ? `Words show ${{ term: 'the word first', explanation: 'the meaning first', mix: 'either side first' }[deckConfig.session.front]}. Change both` : 'Change that'} under Advanced → Study.</p>
                 <p>Click the card or press ${k(K.flip)} to see the answer, then rate it. <b>Again</b> brings it back about eight cards later. <b>Hard</b> grows the interval slowly (${x(S.hardMult)}).${hardRule} <b>Good</b> grows it ${x(S.goodMult)} and <b>Easy</b> ${x(S.easyMult)}. <b>Skip</b> leaves the card out of this session without changing its due date. <b>Edit</b> opens the card's form and brings you back to the same card. <b>Stop here</b> ends the session; everything you rated is saved.</p>
                 <p><b>Notes</b> show in a coloured box on the back, with a flag on the front so you know one is there. The Note button adds one while you study.</p>
                 <p>A card you have rated Hard is marked Tricky and grows more slowly on Good (${x(S.goodMultTricky)}) and Easy (${x(S.easyMultTricky)}); rating it Easy clears the mark. No card waits longer than ${escapeHtml(String(S.maxIntervalDays))} days, and a card counts as Mastered at ${escapeHtml(String(masteredThreshold()))} days.</p>`],
@@ -7244,6 +7289,7 @@
     }
 
     async function renderSyncSettings() {
+        document.getElementById('engineUrlInput').dataset.filled = '1';
         const urlInput = document.getElementById('syncUrlInput');
         const autoCb   = document.getElementById('syncAutoCheck');
         const statusEl = document.getElementById('syncUrlStatus');
@@ -7259,7 +7305,7 @@
         const revertBtn = document.getElementById('btnRevertEngine');
         if (engInput) engInput.value = deckMeta.engineUrl || SUBJECT.engineUrl || '';
         if (engCb)    engCb.checked = deckMeta.weeklyEngineCheck !== undefined ? Boolean(deckMeta.weeklyEngineCheck) : true;
-        if (verLabel) verLabel.textContent = `version ${APP_VERSION}, build ${buildName(localFingerprint())}`;
+        if (verLabel) verLabel.textContent = `${buildName(localFingerprint())}${fileSavedAt() ? `, saved ${shortDate(fileSavedAt())}` : ''}`;
         if (revertBtn && _db) {
             try {
                 const prev = await idbGet('__prev_engine_html');
@@ -7270,6 +7316,7 @@
     }
 
     function saveSyncSettings(showFeedback = false) {
+        if (!document.getElementById('engineUrlInput').dataset.filled) renderSyncSettings();
         const urlInput = document.getElementById('syncUrlInput');
         const autoCb   = document.getElementById('syncAutoCheck');
         const normalized = normalizeGitHubUrl(urlInput ? urlInput.value : '');
@@ -7413,7 +7460,7 @@
         banner.innerHTML = `
             <span>🚀 <strong>The app changed on GitHub.</strong>${changed}</span>
             <div style="display:flex; gap:8px;">
-                <button type="button" class="btn-primary" style="padding:6px 12px; font-size:12.5px;" onclick="promptAndDownloadEngineUpdate(true)">Back up &amp; download ${escapeHtml(DECK_NS)}.html</button>
+                <button type="button" class="btn-primary" style="padding:6px 12px; font-size:12.5px;" onclick="promptAndDownloadEngineUpdate(true)">Back up &amp; download ${escapeHtml(appFileName())}</button>
                 <button type="button" class="settings-btn" style="padding:6px 10px; font-size:12px;" onclick="document.getElementById('engineUpdateBanner').classList.remove('visible')">Later</button>
             </div>
         `;
@@ -7422,7 +7469,7 @@
 
     async function promptAndDownloadEngineUpdate(backupFirst) {
         if (!pendingRemoteHtml) return;
-        const fileName = `${DECK_NS === 'TEMPLATE' ? 'Flashcards' : DECK_NS}.html`;
+        const fileName = appFileName();
         if (backupFirst) exportData();
 
         // Keep the current app file for Revert, exactly as it was loaded.
@@ -7451,7 +7498,7 @@
             alert('No previous app version is saved in this browser yet.');
             return;
         }
-        const fileName = `${DECK_NS === 'TEMPLATE' ? 'Flashcards' : DECK_NS}.html`;
+        const fileName = appFileName();
         if (!confirm(`Revert to your previous app version (${prev.version}, saved ${new Date(prev.savedAt).toLocaleString()})?\n\nThis will download "${fileName}" so you can replace your current file.`)) return;
         const blob = new Blob([prev.html], { type: 'text/html' });
         const url = URL.createObjectURL(blob);
@@ -7542,7 +7589,7 @@
     // Auto-wire GitHub Sync, Weekly Engine Check & Graph Plotter on startup
     document.addEventListener('DOMContentLoaded', () => {
         initGraphPlotterUI();
-        setTimeout(() => {
+        whenDeckLoaded.then(() => setTimeout(() => {
             renderSyncSettings();
             if ((deckMeta.autoSync || (deckMeta.autoSync === undefined && SUBJECT.syncUrl)) && activeSyncUrl()) {
                 checkGitHubUpdate(true);
@@ -7553,7 +7600,7 @@
             if (weeklyOn && activeEngineUrl() && (Date.now() - lastPing > 7 * 86400 * 1000)) {
                 checkEngineUpdate(true);
             }
-        }, 300);
+        }, 300));
     });
 
     function executeUnifiedImport(mode) {
@@ -7674,16 +7721,19 @@
     }
 
     function applyFileSettings(data, hasCardData) {
-        const incomingCfg = clampConfig(mergeConfig(DEFAULT_CONFIG, data.config));
+        const incomingCfg = fillConfig(data.config);
         if (JSON.stringify(incomingCfg) === JSON.stringify(deckConfig)) {
             return hasCardData ? '' : '\nThe study settings in this file already match this deck.';
         }
-        const ask = hasCardData
+        const type = incomingCfg.deck.mode === deckConfig.deck.mode ? '' : incomingCfg.deck.mode === 'language'
+            ? `\n\nIt also makes ${DECK_NS} a Language deck, which colours der, die and das.` : `\n\nIt also makes ${DECK_NS} a Subject deck.`;
+        const ask = (hasCardData
             ? 'This file also contains study settings (intervals, growth and hotkeys).\n\nOK applies them to this deck. Cancel keeps your current settings.'
-            : 'Apply the study settings in this file (intervals, growth and hotkeys) to this deck?\n\nOK applies them. Cancel keeps your current settings.';
+            : 'Apply the study settings in this file (intervals, growth and hotkeys) to this deck?\n\nOK applies them. Cancel keeps your current settings.') + type;
         if (confirm(ask)) {
             deckConfig = incomingCfg;
             refreshKeyHints();
+            applyDisplaySettings();
             return '\nStudy settings from the file were applied.';
         }
         return '\nYour current study settings were kept.';
@@ -7787,6 +7837,7 @@
     // ============ INIT ============
     document.addEventListener('DOMContentLoaded', async function() {
         try {
+            await waitForDeck();
             await initStorage();
         } catch (e) {
             console.error('Storage init failed', e);
@@ -7840,12 +7891,43 @@
     }
 
     // ============ ALL DECKS WINDOW ============
-    // Every deck file on this computer shares one browser database, so any deck can list,
-    // export or delete the others. A page can't look for files, so each deck notes its own
-    // address (fileUrl) whenever it is opened; that is where Open goes.
+    // Every deck in this browser sits in one database, so any deck can list, export or delete the
+    // others, and any copy of the app can show them. A page can't look for files on the computer,
+    // so Open never tries to: it shows the deck in this app file, at ?deck=NAME.
     let decksGone = {};                 // decks deleted while the window is open, kept for Undo
 
     const hereUrl = () => location.href.split(/[?#]/)[0];
+    const deckUrl = ns => (ns === FILE_NS ? hereUrl() : `${hereUrl()}?deck=${encodeURIComponent(ns)}`);
+    // The app file this page runs from. An update replaces this file, whichever deck is showing.
+    function appFileName() {
+        let name = '';
+        try { name = decodeURIComponent(location.pathname).split('/').pop() || ''; } catch (e) { /* keep the fallback */ }
+        return /\.html?$/i.test(name) ? name : `${FILE_NS === 'TEMPLATE' ? 'Flashcards' : FILE_NS}.html`;
+    }
+    // The same rules a file name goes through, so MA4002.html would open the deck made here.
+    function openNewDeck(event) {
+        event.preventDefault();
+        const box = document.getElementById('deckNewName'), ns = box.value.replace(/\.html?$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+        if (!ns) { box.value = ''; box.focus(); return; }
+        window.open(deckUrl(ns), `deck_${ns}`);
+        box.value = '';
+    }
+
+    // Each tab saves the whole deck, so the same deck in two tabs would overwrite each other's
+    // ratings. The second tab waits here, before loading anything, until the first one is closed.
+    async function waitForDeck() {
+        if (!navigator.locks || !navigator.locks.request) return;
+        const box = document.getElementById('twoTabs');
+        await new Promise(ready => {
+            const slow = setTimeout(() => {
+                document.getElementById('twoTabsText').textContent = `${DECK_NS} is already open in another tab. Carry on there, or close that tab and this one will load by itself. With both open, each would overwrite the other's ratings.`;
+                box.hidden = false;
+            }, 1000);
+            const go = () => { clearTimeout(slow); box.hidden = true; ready(); };
+            document.getElementById('twoTabsAnyway').addEventListener('click', go);
+            navigator.locks.request(`deck:${DECK_NS}`, () => { go(); return new Promise(() => {}); }).catch(go);   // held until this tab closes
+        });
+    }
     const isDeckRecord = r => !!r && typeof r.ns === 'string' && !r.ns.endsWith('::bg') && !r.ns.startsWith('__');
 
     function idbDelete(ns) {
@@ -7865,8 +7947,8 @@
     const OLD_SECTION = ['section', 'chapter', 'lektion', 'lesson', 'unit'];
     const OLD_SKIP = ['id', 'type', 'category', 'reviews', 'lastreview', 'nextreview', 'lastinterval', 'interval', 'ease', 'due', 'hardstreak', 'washard', 'imagefront', 'imageback', 'updatedat', 'created', 'createdat', 'options', 'quizpromptlanguage', ...OLD_SECTION];
     // The first German app: its Lektion names, and the settings that make this one behave like it
-    // (14-day cap, both directions, article colours).
-    const OLD_DECKS = { germanFlashcards: { config: { srs: { maxIntervalDays: 14 }, session: { front: 'mix' }, display: { genderColors: true } }, chapters: { review: ['1', 'LG5003 Review'], 20: ['20', 'Filme'], 21: ['21', 'Konsum'], 22: ['22', 'Essen & Trinken'], 23: ['23', 'Reisen'], other: ['99', 'Other'] } } };
+    // (14-day cap, and a language deck asked from either side).
+    const OLD_DECKS = { germanFlashcards: { config: { srs: { maxIntervalDays: 14 }, session: { front: 'mix' }, deck: { mode: 'language' } }, chapters: { review: ['1', 'LG5003 Review'], 20: ['20', 'Filme'], 21: ['21', 'Konsum'], 22: ['22', 'Essen & Trinken'], 23: ['23', 'Reisen'], other: ['99', 'Other'] } } };
     function convertOldCard(o, i) {
         if (o && ['concept', 'quiz', 'oeq'].includes(o.type) && (o.term || o.question)) return o;
         const keys = Object.keys(o || {});
@@ -7978,20 +8060,20 @@
         try { decks = await listAllDecks(); }
         catch (e) { sum.textContent = ''; box.innerHTML = `<p class="deck-empty">The deck list could not be read (${escapeHtml(e && e.message ? e.message : 'storage error')}). Reload the page and try again.</p>`; return; }
         const n = decks.length, total = decks.reduce((s, d) => s + d.size, 0);
-        sum.textContent = `${n} deck${n === 1 ? '' : 's'} in this browser, ${sizeText(total)} together. Cards live here in the browser, so deleting one here does not delete its HTML file.`;
+        sum.textContent = `${n} deck${n === 1 ? '' : 's'} in this browser, ${sizeText(total)} together. Cards live here in the browser, so Open shows any of them in this app file. A deck doesn't need an HTML file of its own.`;
         const gone = Object.keys(decksGone).map(id => `<div class="deck-row gone"><span><b>${escapeHtml(decksGone[id].ns)}</b> deleted.</span><button type="button" class="settings-btn" data-act="undo" data-id="${escapeHtml(id)}">Undo</button></div>`).join('');
         box.innerHTML = gone + decks.map(d => {
             const here = d.ns === DECK_NS && !d.old, id = escapeHtml(d.old ? 'old:' + d.key : d.ns);
-            const guess = new URL(encodeURIComponent(d.ns) + '.html', hereUrl()).href;
+            const language = d.rec && d.rec.config && fillConfig(d.rec.config).deck.mode === 'language';
             const foreign = d.old && !d.key.startsWith('flashcards_');   // not from this app, so there is no file that would open it
             const place = foreign ? `Left by an older app. Load copies its cards into ${DECK_NS} and leaves this list as it is.`
-                : d.url ? filePlace(d.url) : `${d.old ? 'Still in the old storage' : 'Not opened since this update'}. Open tries ${filePlace(guess)}`;
+                : here ? (IS_GUEST ? `Open here in ${appFileName()}` : filePlace(hereUrl())) : d.url ? `Last opened from ${filePlace(d.url)}` : '';
             return `<div class="deck-row${here ? ' here' : ''}" data-deck="${id}">
-                <div class="deck-row-name"><b>${escapeHtml(d.ns)}</b>${d.title && d.title !== d.ns ? ` <span>${escapeHtml(d.title)}</span>` : ''}${here ? '<em>this deck</em>' : ''}</div>
+                <div class="deck-row-name"><b>${escapeHtml(d.ns)}</b>${d.title && d.title !== d.ns ? ` <span>${escapeHtml(d.title)}</span>` : ''}${here ? '<em>this deck</em>' : ''}${language ? '<em class="lang">language</em>' : ''}</div>
                 <dl><div><dt>Cards</dt><dd>${d.cards.length}</dd></div><div><dt>Due</dt><dd>${d.due === null ? 'n/a' : d.due}</dd></div><div><dt>Studied</dt><dd>${agoText(d.last)}</dd></div><div><dt>Size</dt><dd>${sizeText(d.size)}</dd></div></dl>
                 <div class="deck-row-place">${escapeHtml(place)}</div>
                 <div class="deck-row-acts">
-                    ${here || foreign ? '' : `<button type="button" class="settings-btn" data-act="open" data-url="${escapeHtml(d.url || guess)}">Open</button>`}
+                    ${here || foreign ? '' : `<a class="settings-btn" href="${escapeHtml(deckUrl(d.ns))}" target="deck_${escapeHtml(d.ns)}">Open</a>`}
                     ${foreign ? `<button type="button" class="settings-btn" data-act="load">Load into ${escapeHtml(DECK_NS)}</button>` : ''}
                     <button type="button" class="settings-btn" data-act="export">Export</button>
                     ${here ? '' : '<button type="button" class="settings-btn danger" data-act="ask">Delete</button>'}
@@ -8001,7 +8083,6 @@
         box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
             const act = b.dataset.act;
             if (act === 'undo') { undoDeckDelete(b.dataset.id); return; }
-            if (act === 'open') { window.open(b.dataset.url, '_blank'); return; }
             const d = find(b);
             if (act === 'export') { exportDeckRecord(d); return; }
             if (act === 'load') {
@@ -8257,7 +8338,7 @@
     function renderConfigView() {
         const box = document.getElementById('configView');
         if (!box) return;
-        const paths = g => Object.keys(CONFIG_SPEC).filter(p => CONFIG_SPEC[p].group === g);
+        const paths = g => Object.keys(CONFIG_SPEC).filter(p => CONFIG_SPEC[p].group === g && (!CONFIG_SPEC[p].onlyIn || CONFIG_SPEC[p].onlyIn === deckConfig.deck.mode));
         let html = paths('main').map(cfgRowHtml).join('');
         html += `<div class="cfg-preview" id="cfgPreview"></div>`;
         html += `<button type="button" class="cfg-more-btn" onclick="toggleCfgMore()">${cfgMoreOpen ? 'Hide extra settings' : 'More settings'}</button>`;
@@ -8326,6 +8407,7 @@
         if (choice) choice.querySelectorAll('.cfg-choice').forEach(b => b.addEventListener('click', () => {
             setPath(deckConfig, path, b.dataset.val);
             commitConfig(path);
+            if (path === 'deck.mode') { renderConfigView(); if (currentMode === 'browse') applyFilters(); }
         }));
         // Background sliders preview live as you drag.
         if (slider && path.startsWith('background.')) slider.addEventListener('input', () => {
