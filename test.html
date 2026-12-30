@@ -26,7 +26,9 @@
        written as [[plot: sin(x) & x^2 - 4 | x: -5..5 | title: Two curves]].
     7. Never save before the deck has loaded (deckLoaded). Saving stores the whole deck, so a save
        during startup would replace every card with nothing.
-    8. Before handing it back: open it with an older deck, check the console is clean, and make the
+    8. The brackets on the study buttons and the "Next" lines under All decks come from studyPlan and
+       studyHints. A new study mode needs a line in both.
+    9. Before handing it back: open it with an older deck, check the console is clean, and make the
        Tutorial (renderTutorial) match what changed.
     -->
     <meta charset="UTF-8">
@@ -879,12 +881,19 @@
         .cb-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; }
         .cb-act { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 15px; border-radius: 8px;
             background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.35); color: #fff; }
-        .cb-act b { font-size: 16px; }
-        .cb-act span { font-size: 13px; line-height: 1.4; color: rgba(255,255,255,0.82); }
+        .cb-act-name { font-size: 14px; line-height: 1.35; }
+        .cb-act-name b { font-size: 16px; }
+        .cb-act-name em { display: inline-block; font-style: normal; color: #ffe066; }
+        .cb-act-holds { font-size: 13px; line-height: 1.4; color: rgba(255,255,255,0.82); }
         .cb-act:hover { border-color: #fff; background: rgba(255,255,255,0.13); }
         .cb-act-main { background: #fff; border-color: #fff; color: #1a1a2e; }
-        .cb-act-main span { color: #454b59; }
+        .cb-act-main .cb-act-name em { color: #0b5cad; font-weight: 600; }
+        .cb-act-main .cb-act-holds { color: #454b59; }
         .cb-act-main:hover { background: #e7f0ff; border-color: #e7f0ff; }
+        .cb .cb-act:disabled, .cb .cb-act:disabled:hover { cursor: default; background: transparent; border-color: rgba(255,255,255,0.22); }
+        .cb-act:disabled .cb-act-name, .cb-act:disabled .cb-act-holds { opacity: 0.72; }
+        .cb-later { margin-top: 14px; }
+        .cb-later .cb-plain { padding: 8px 18px; font-size: 15px; }
         .cb-opts { gap: 10px 22px; margin-top: 18px; font-size: 14px; }
         .cb-sizes button { margin-left: 5px; min-width: 36px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.4); background: transparent; color: #fff; font-size: 14px; }
         .cb-sizes button.active { background: #fff; color: #1a1a2e; border-color: #fff; font-weight: 600; }
@@ -902,6 +911,7 @@
         .cb-ch-n { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
         .cb-ch .cb-bar { margin: 0; height: 8px; }
         .cb-foot { margin-top: 16px; font-size: 13px; color: rgba(255,255,255,0.75); }
+        .cb-foot .cb-link { margin-right: 14px; }
         .cb-link { background: none; border: none; padding: 0; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
         .session-note { font-size: 15px; line-height: 1.5; opacity: 0.88; margin-top: 12px; }
         .session-head { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; }
@@ -1003,6 +1013,8 @@
         .deck-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
         .deck-row-place { font-size: 12.5px; color: #6c757d; overflow-wrap: anywhere; line-height: 1.4; }
         .deck-row-name em.lang { background: #fff0f6; color: #a61e4d; }
+        .deck-row-name em.retake { background: #fff3bf; color: #7a4f00; }
+        .deck-row-next { font-size: 14px; line-height: 1.45; color: #1a1a2e; }
         .deck-row-acts a.settings-btn { text-decoration: none; display: inline-block; text-align: center; }
         .deck-new { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0 4px; border-top: 1px solid #e3e6ea; font-size: 14px; }
         .deck-new input { flex: 1 1 160px; max-width: 260px; margin: 0; padding: 7px 10px; font-size: 14px; }
@@ -1113,7 +1125,7 @@
     <div class="top-right-actions" style="display: flex; gap: 10px; align-items: center;">
         <button class="settings-trigger-btn" onclick="openTutorial()"><span class="ico">📘</span> Tutorial</button>
         <button class="btn-blue-solid" onclick="exportData()"><span class="ico">💾</span> Quick Save</button>
-        <button class="settings-trigger-btn" onclick="openFreshStart()" title="Recheck this deck from zero without losing your ratings"><span class="ico">🌱</span> Fresh Start</button>
+        <button class="settings-trigger-btn" onclick="openFreshStart()" title="After a week or more away, or when you are doing the module again. Your ratings stay."><span class="ico">🌱</span> Fresh Start</button>
         <button class="settings-trigger-btn" onclick="openSettingsModal()"><span class="ico">⚙️</span> Advanced</button>
     </div>
     <!-- LIGHTBOX OVERLAY -->
@@ -1829,6 +1841,12 @@
     // What changed, newest first, in plain words. Shown in the Tutorial. Anyone editing
     // this file, person or AI, adds one line at the top.
     const CHANGELOG = [
+        ['2026-12-30', 'The study buttons say when to use each one, in brackets, and the one to do next is filled in. All decks shows the next step for every deck.'],
+        ['2026-12-30', 'Start a retake, for doing a module again: find what you forgot, fix it, then a recap a day until the exam, with one more full check in the last week.'],
+        ['2026-12-30', 'When a deck needs more cards a day than one recap holds, the panel offers a 14-day interval cap or a bigger recap.'],
+        ['2026-12-30', 'During a fresh start, a recap also takes cards that are due again, so it always opens with ones you know.'],
+        ['2026-12-30', 'A recap spots cards you kept missing in older decks too: four or more reviews and still on a gap of three days or less.'],
+        ['2026-12-30', 'Opening a deck in an older copy of the app no longer loses the fresh start, the deck type or the card order.'],
         ['2026-12-30', 'Fixed: a deck that took a moment to load could be saved as empty by the weekly GitHub check. Nothing is saved now until the deck has loaded.'],
         ['2026-12-30', 'All decks opens any deck in the app file you are using, so a deck needs no HTML file of its own and moved files no longer matter. New decks can be made there too.'],
         ['2026-12-30', 'Every deck is now a Subject deck or a Language deck. Only Language decks colour der, die and das or ask for the word from its meaning.'],
@@ -2453,13 +2471,27 @@
         });
     }
 
+    // Copies of the app from before 28 Dec 2026 leave out what they don't know when they save: the
+    // fresh start, the deck type, the card order. They do save the deck's meta as they found it, so
+    // a second copy of those parts travels in there and is put back when this app reads the deck.
+    function withKept(rec) {
+        const keep = rec && rec.meta && rec.meta.keep;
+        if (!keep) return rec;
+        if ('round' in rec) return Object.assign({}, rec, { round: keepRetake(rec.round, keep.round) });
+        return Object.assign({}, rec, { round: keep.round || null, config: mergeConfig(fillConfig(keep.config), rec.config) });
+    }
+    // The build of 28 to 30 Dec 2026 knows fresh starts but not retakes, and saves one without the mark.
+    function keepRetake(round, known) {
+        return round && known && round.id === known.id && round.retake === undefined ? Object.assign({}, round, { retake: known.retake }) : round;
+    }
+
     // The single record representing this deck's current state.
     function currentRecord() {
         return {
             ns:       DECK_NS,
             cards:    flashcards,
             chapters: chapters,
-            meta:     deckMeta,
+            meta:     Object.assign({}, deckMeta, { keep: { round: deckRound, config: deckConfig } }),   // see withKept
             markmode: deckMarkMode,
             config:   deckConfig,
             synonyms: deckSynonyms,
@@ -2553,13 +2585,14 @@
     async function initStorage() {
         await openDB();
         if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
-        let rec = await idbGet(DECK_NS);
+        let rec = withKept(await idbGet(DECK_NS));
         let created = false;
         if (!rec) { rec = migrateFromLocalStorage(); created = true; }
 
         flashcards   = Array.isArray(rec.cards) ? rec.cards : [];
         chapters     = Array.isArray(rec.chapters) ? rec.chapters : [];
         deckMeta     = rec.meta || {};
+        delete deckMeta.keep;
         deckBg       = rec.bg || null;
         const bgRec = await idbGet(DECK_NS + '::bg');
         if (bgRec && (typeof bgRec.bg === 'string' || bgRec.bg === null)) deckBg = bgRec.bg;
@@ -4117,7 +4150,7 @@
     // touching what is known about each card: the deck is rechecked from zero in small
     // sessions, and each card goes back to normal scheduling once it has been rechecked.
     //
-    //   deckRound    { id, startedAt, exam, endedAt, updatedAt }, saved with the deck
+    //   deckRound    { id, startedAt, exam, retake, endedAt, updatedAt }, saved with the deck
     //   card.check   { r: round id, v: latest verdict, first: first verdict, at: when }
     //   verdicts     'solid'  Good, Easy or "Know it"
     //                'shaky'  Hard or "Not sure"
@@ -4137,6 +4170,7 @@
         return {
             id: r.id.replace(/[^\w-]/g, '').slice(0, 40), startedAt: new Date(timeOf(r.startedAt)).toISOString(),
             exam: /^\d{4}-\d\d-\d\d$/.test(r.exam || '') ? r.exam : '',
+            retake: r.retake === true,
             endedAt: timeOf(r.endedAt) ? new Date(timeOf(r.endedAt)).toISOString() : '',
             updatedAt: timeOf(r.updatedAt) ? new Date(timeOf(r.updatedAt)).toISOString() : new Date(timeOf(r.startedAt)).toISOString()
         };
@@ -4155,43 +4189,62 @@
     }
 
     // ---- which cards are which ----
-    function isShakyCard(c) { return !!c.wasHard || (c.hardStreak || 0) >= 1 || c.lastRating === 1 || c.lastRating === 2; }
+    // Older versions never saved a press of Again. Four Goods take a card past a week, so one with
+    // four or more reviews that is still on three days or less was missed not long ago.
+    function keptMissing(c) { return !c.lastRating && c.reviews > 0 && (c.lastInterval < 1 || (c.reviews >= 4 && c.lastInterval <= 3)); }
+    function isShakyCard(c) { return !!c.wasHard || (c.hardStreak || 0) >= 1 || c.lastRating === 1 || c.lastRating === 2 || keptMissing(c); }
     function isEasyCard(c) {
         if (c.lastRating) return c.lastRating === 4;
         // Rated before the app remembered which button was pressed: never marked Hard,
         // and already out at a week, is the closest there is.
         return c.reviews > 0 && !isShakyCard(c) && c.lastInterval >= Math.min(7, masteredThreshold());
     }
-    function recapGroup(c) { return !c.reviews ? 'undone' : isEasyCard(c) ? 'easy' : isShakyCard(c) ? 'shaky' : 'rest'; }
+    // What a recheck found counts for more than the ratings from last time.
+    function recapGroup(c) {
+        if (!c.reviews) return 'undone';
+        const k = checkOf(c);
+        if (k && k.v !== 'solid') return 'shaky';
+        return isEasyCard(c) ? 'easy' : !k && isShakyCard(c) ? 'shaky' : 'rest';
+    }
 
     function lastTouched(c) { return Math.max(timeOf(c.lastReview), c.check ? timeOf(c.check.at) : 0); }
-    function daysSinceStudied() {
-        const last = flashcards.reduce((m, c) => Math.max(m, lastTouched(c)), 0);
-        return last ? Math.floor((Date.now() - last) / DAY_MS) : null;
-    }
 
     // ---- a fast recap: easy ones first, then undone, then shaky ----
     // Up to a third each. Open-ended cards take every other place in the last two parts,
     // because they show whether a topic can be used and not only recognised.
-    function buildRecap(pool, size) {
-        const g = { easy: [], undone: [], shaky: [], rest: [] };
-        shuffleArray([...pool]).forEach(c => g[recapGroup(c)].push(c));
-        g.easy.sort((a, b) => lastTouched(a) - lastTouched(b));   // longest unseen first, so every recap warms up on different cards
+    // In a fresh start, cards still to be rechecked come first and cards that are due again fill
+    // the rest, longest overdue first. `warm` holds known cards that aren't due yet, used only
+    // when there is nothing else to open the session with.
+    function buildRecap(pool, size, warm = []) {
+        const g = { easy: [], undone: [], shaky: [], rest: [] }, on = roundActive();
+        const first = c => (on ? !checkOf(c) : isCardDue(c));
+        const overdue = c => (on && checkOf(c) ? timeOf(c.nextReview) : 0);
+        shuffleArray([...pool]).sort((a, b) => overdue(a) - overdue(b)).forEach(c => g[recapGroup(c)].push(c));
+        g.easy.sort((a, b) => (on ? first(b) - first(a) : 0) || lastTouched(a) - lastTouched(b));   // longest unseen first, so every recap warms up on different cards
         const third = Math.max(1, Math.round(size / 3));
         const alternate = list => {
             const o = list.filter(c => c.type === 'oeq'), n = list.filter(c => c.type !== 'oeq'), out = [];
             while (o.length || n.length) { if (o.length) out.push(o.shift()); if (n.length) out.push(n.shift()); }
             return out;
         };
+        const inTurn = list => alternate(list.filter(first)).concat(list.filter(c => !first(c)));
         const easy = g.easy.splice(0, third);
+        g.rest.sort((a, b) => first(b) - first(a));
         while (easy.length < third && g.rest.length) easy.push(g.rest.shift());   // no Easy ones left: warm up on cards rated Good
+        easy.push(...warm.slice(0, third - easy.length));
         easy.sort((a, b) => (a.type === 'oeq') - (b.type === 'oeq'));
-        const undone = alternate(g.undone).slice(0, third);
-        const shaky = alternate(g.shaky).slice(0, Math.max(0, size - easy.length - undone.length));
+        const undone = inTurn(g.undone).slice(0, third);
+        const shaky = inTurn(g.shaky).slice(0, Math.max(0, size - easy.length - undone.length));
         const taken = new Set([...easy, ...undone, ...shaky]);
-        const spare = alternate(g.rest).concat(alternate(g.undone), alternate(g.easy)).filter(c => !taken.has(c));
-        const more = spare.slice(0, Math.max(0, size - taken.size));
+        const spare = inTurn(g.rest).concat(inTurn(g.undone), inTurn(g.easy)).filter(c => !taken.has(c));
+        const more = spare.filter(first).concat(spare.filter(c => !first(c))).slice(0, Math.max(0, size - taken.size));
         return easy.concat(alternate(undone), alternate(shaky.concat(more))).slice(0, size);
+    }
+    // The exact cards the Fast recap button holds right now.
+    function recapCards() {
+        const warm = roundActive() ? sessionPool('known').sort((a, b) => lastTouched(a) - lastTouched(b)) : [];
+        const pool = sessionPool('recap');
+        return pool.length ? buildRecap(pool, deckConfig.session.recapSize, warm) : [];
     }
 
     // ---- the order of any other session ----
@@ -4230,7 +4283,10 @@
         const tested = inChapter.filter(c => !c.optional);
         if (scope === 'sweep') return tested.filter(c => c.reviews > 0 && !checkOf(c));
         if (scope === 'fix') return tested.filter(c => { const k = checkOf(c); return !!k && k.v !== 'solid'; });
-        if (scope === 'recap') return tested.filter(c => !checkOf(c));   // outside a fresh start nothing has a check, so this is every tested card
+        // Outside a fresh start nothing has a check, so a recap can hold any tested card. During one
+        // it holds what is still to be rechecked and what has come due again since.
+        if (scope === 'recap') return tested.filter(c => !checkOf(c) || isCardDue(c, now));
+        if (scope === 'known') return tested.filter(c => { const k = checkOf(c); return !!k && k.v === 'solid' && !isCardDue(c, now) && lastTouched(c) < dayStart(); });
         const cards = deckConfig.session.includeFyi ? inChapter : tested;
         if (scope === 'concept' || scope === 'quiz' || scope === 'oeq') return cards.filter(c => c.type === scope);
         if (scope === 'struggling') return cards.filter(c => c.wasHard || (c.hardStreak || 0) >= 1);
@@ -4334,28 +4390,45 @@
         setMode('study');
         if (currentMode !== 'study') return;   // stayed on an unfinished edit
         offerFresh = !roundActive();
-        renderComeback();
+        updateStats();
         document.getElementById('comebackPanel').scrollIntoView({ block: 'center' });
     }
     function dismissFresh() {
         offerFresh = false;
         deckMeta.freshDismissed = new Date().toISOString();
         saveData();
-        renderComeback();
+        updateStats();
     }
-    function startFresh() {
+    // retake: doing the whole module again. Left out, it stays what the running fresh start is.
+    function startFresh(retake = roundActive() && deckRound.retake) {
         const now = new Date().toISOString();
         const today = localDay(new Date());
         const exam = deckRound && deckRound.exam && deckRound.exam >= today ? deckRound.exam : '';
-        deckRound = { id: 'r' + Date.now().toString(36), startedAt: now, exam, endedAt: '', updatedAt: now };
+        deckRound = { id: 'r' + Date.now().toString(36), startedAt: now, exam, retake: !!retake, endedAt: '', updatedAt: now };
         offerFresh = false; lastSession = null; studyNotice = false;
         saveData();
         refreshStatusFilter();
         updateStats();
     }
+    // The whole deck once more, from zero: what the last week before an exam is for.
+    function checkAgain() {
+        const recent = roundActive() && currentPlan().next !== 'final';
+        if (recent && !confirm('Go through every front again from zero?\n\nThe count starts over. Your ratings, streaks and notes stay.')) return;
+        document.getElementById('studySectionFilter').value = 'all';
+        startFresh(!!(deckRound && deckRound.retake));
+        startReview('sweep');
+    }
+    function setRetake(on) {
+        if (!roundActive()) return;
+        deckRound.retake = !!on;
+        deckRound.updatedAt = new Date().toISOString();
+        saveData();
+        updateStats();
+    }
     function endFresh(finished) {
         const left = tallyRound(testedCards()).left;
-        if (!finished && left && !confirm(`${left} card${left === 1 ? ' has' : 's have'} not been rechecked. Ending now puts ${left === 1 ? 'it' : 'them'} back in Review Due.\n\nEnd the fresh start?`)) return;
+        const what = left ? `${nCards(left)} ${left === 1 ? 'has' : 'have'} not been rechecked. Ending now puts ${left === 1 ? 'it' : 'them'} back in Review Due.` : 'The deck goes back to normal reviews. Your ratings stay.';
+        if (!finished && !confirm(`${what}\n\nEnd the ${deckRound.retake ? 'retake' : 'fresh start'}?`)) return;
         deckRound.endedAt = deckRound.updatedAt = new Date().toISOString();
         lastSession = null;
         deckMeta.freshDismissed = new Date().toISOString();
@@ -4368,7 +4441,15 @@
         deckRound.exam = /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
         deckRound.updatedAt = new Date().toISOString();
         saveData();
-        renderComeback();
+        updateStats();
+    }
+    // Mastered keeps the number of days it had, so changing the cap here doesn't empty that count.
+    function useCap(days) {
+        const S = deckConfig.srs;
+        S.masteredDays = Math.min(masteredThreshold(), days);
+        S.masteredFollowsCap = S.masteredDays === days;
+        S.maxIntervalDays = days;
+        commitConfig('srs.maxIntervalDays');
     }
     function setRecapSize(n) { deckConfig.session.recapSize = n; commitConfig('session.recapSize'); }
     function targetChapter(num) {
@@ -4390,16 +4471,126 @@
         t.left = t.open + t.undone;
         return t;
     }
-    function examLine(t) {
-        if (!deckRound.exam) return '';
-        const [y, m, d] = deckRound.exam.split('-').map(Number);
-        const days = Math.round((new Date(y, m - 1, d) - new Date().setHours(0, 0, 0, 0)) / DAY_MS);
+    // ============ WHICH ONE TO USE, AND WHEN ============
+    // The bracket beside each study button, the button that is filled in, and the "Next" line for
+    // every deck under All decks are all worked out here, so they can't disagree. A new study mode
+    // needs a line in studyPlan and one in studyHints.
+    //   next   'fresh'    away for a while: a fresh start, or a retake
+    //          'final'    last week before the exam: the whole deck once more, from zero
+    //          'sweep' 'fix' 'recap' 'due'    that button
+    //          'finish'   every card is rechecked
+    //          'rest'     today's cards are done, or nothing is left for today
+    // A retake looks for the gaps first and then does a recap a day. After an ordinary break it is
+    // a recap a day from the start, and the full check waits until an exam is near.
+    const LAST_WEEK = 7, CHECK_FIRST = 14;   // days before the exam
+    const dayStart = () => new Date(Date.now() - 4 * 3600000).setHours(4, 0, 0, 0);   // 1 am still counts as the day before
+    const nDays = n => `${n} day${n === 1 ? '' : 's'}`;
+    function daysTo(exam) {
+        if (!exam) return null;
+        const [y, m, d] = exam.split('-').map(Number);
+        return Math.round((new Date(y, m - 1, d) - new Date().setHours(0, 0, 0, 0)) / DAY_MS);
+    }
+    // cards: the whole deck or one chapter of it. all: the whole deck. Works on any saved deck.
+    function studyPlan({ cards, all = cards, round = null, size = 15 }) {
+        const now = Date.now(), on = !!round && !round.endedAt, from = dayStart();
+        const p = { on, retake: on && !!round.retake, size, total: 0, seen: 0, sweep: 0, undone: 0, checked: 0, fix: 0, fixNow: 0, due: 0, today: 0 };
+        cards.forEach(c => {
+            if (!c || c.optional) return;
+            const k = on && c.check && c.check.r === round.id ? c.check : null;
+            const due = (!on || !!k) && new Date(c.nextReview) <= now;
+            p.total++;
+            if (c.reviews > 0) p.seen++;
+            if (due) p.due++;
+            if (!on) return;
+            if (!k) { if (c.reviews > 0) p.sweep++; else p.undone++; return; }
+            p.checked++;
+            if (k.v !== 'solid') { p.fix++; if (due) p.fixNow++; }
+        });
+        let last = 0, left = 0;
+        all.forEach(c => {
+            if (!c) return;
+            const t = lastTouched(c);
+            if (t >= from) p.today++;
+            last = Math.max(last, t);
+            if (on && !c.optional && !(c.check && c.check.r === round.id)) left++;
+        });
+        p.away = last ? Math.floor((now - last) / DAY_MS) : null;
+        const days = round ? daysTo(round.exam) : null;
+        p.exam = days !== null && days >= 0 ? days : null;
+        const oldRound = !!round && now - timeOf(round.startedAt) > (LAST_WEEK + 1) * DAY_MS;
+        const checkFirst = p.retake || (p.exam !== null && p.exam <= CHECK_FIRST);
+        // A recap a day, or more if that would not get through what is open before the exam.
+        p.target = Math.max(size, p.exam === null ? 0 : Math.ceil((p.sweep + p.undone + p.fix) / Math.max(1, p.exam)));
+        p.next = !p.total ? 'none'
+            : p.exam !== null && p.exam <= LAST_WEEK && oldRound && p.seen ? 'final'
+            : !on ? (p.away !== null && p.away >= AWAY_DAYS && p.due > size ? 'fresh' : p.due ? 'due' : 'rest')
+            : checkFirst && p.sweep ? 'sweep'
+            : p.fixNow > (p.today < p.target ? size / 3 : 0) && (checkFirst || !p.sweep || p.fixNow >= size) ? 'fix'
+            : !left && !p.retake ? 'finish'
+            : p.sweep + p.undone + p.due && p.today < p.target ? 'recap' : 'rest';
+        p.order = checkFirst ? ['sweep', 'fix', 'recap'] : ['recap', 'sweep', 'fix'];
+        return p;
+    }
+    // The plan for the chapter picked below, or for the whole deck.
+    function currentPlan(whole = false) {
+        const sel = document.getElementById('studySectionFilter'), section = sel && !whole ? sel.value : 'all';
+        return studyPlan({ cards: section === 'all' ? flashcards : flashcards.filter(c => String(c.section) === String(section)), all: flashcards, round: deckRound, size: deckConfig.session.recapSize });
+    }
+    // The words in the brackets: when to use that button, given where the deck is now.
+    // offer: what the panel is offering, from offerKind().
+    function studyHints(p, offer = '') {
+        const exam = p.exam === 0 ? 'exam today' : p.exam === 1 ? 'exam tomorrow' : `exam in ${p.exam} days`;
+        const recaps = Math.ceil((p.target - p.today) / p.size), first = ['sweep', 'fix', 'final'].includes(p.next);
+        return {
+            sweep: p.next === 'final' ? `${exam}: once more from zero`
+                : p.next === 'sweep' ? (p.checked ? 'carry on here' : 'start here')
+                : p.sweep ? 'in the last week before an exam'
+                : p.seen ? 'done, again in the last week before the exam' : 'nothing done here before',
+            fix: p.next === 'fix' ? 'do this next'
+                : !p.fix ? (p.checked && !p.sweep ? 'nothing to fix' : p.order[0] === 'sweep' ? 'after that' : 'after Find what I forgot')
+                : p.next === 'sweep' || p.next === 'final' ? 'after that'
+                : !p.fixNow ? 'give these a day first' : p.next === 'recap' ? 'the recap takes these too' : 'only if you have time left',
+            recap: first ? 'once a day, after that'
+                : p.next === 'recap' ? (recaps > 1 ? `${recaps} today to be ready in time` : p.checked ? 'once a day, not done yet today' : 'start here, once a day')
+                : p.today >= p.target ? 'once a day, next one tomorrow' : 'once a day, nothing due today',
+            due: offer === 'fresh' ? 'start fresh first' : offer === 'final' ? 'after the check above'
+                : p.on ? 'only if you have time left' : 'every day',
+            short: offer || p.on ? '' : 'if short on time'
+        };
+    }
+    // One line for a deck in the All decks window.
+    function nextText(p) {
+        const exam = p.exam === null ? '' : p.exam === 0 ? ' Exam today.' : ` Exam in ${nDays(p.exam)}.`;
+        const what = {
+            fresh: `Fresh Start or a retake (${p.away} days away)`, final: 'Find what I forgot, once more from zero',
+            sweep: `Find what I forgot (${nCards(p.sweep)})`, fix: `Fix shaky and forgotten (${nCards(p.fixNow)})`,
+            recap: "today's Fast recap", due: `Review Due (${nCards(p.due)})`, finish: 'finish the fresh start, every card is rechecked'
+        }[p.next];
+        if (p.next === 'none') return '';
+        return (what ? `Next: ${what}.` : p.today >= p.target ? 'Done for today.' : 'Nothing due today.') + exam;
+    }
+
+    // openIn: how many cards still open the next recap holds, the rest being ones you know.
+    function examLine(t, openIn) {
+        const days = daysTo(deckRound.exam);
+        if (days === null) return '';
         const todo = t.left + t.fix;
-        if (days < 0) return 'That date has passed.';
-        if (!todo) return days ? `${days} day${days === 1 ? '' : 's'} to go, and every card is solid.` : 'That is today, and every card is solid.';
+        if (days < 0) return 'That date has passed. Put in the next one.';
+        if (!todo) return days ? `${nDays(days)} to go, and every card is solid.` : 'That is today, and every card is solid.';
         if (days === 0) return `That is today. ${nCards(todo)} still open.`;
-        const size = deckConfig.session.recapSize, recaps = Math.ceil(todo / size);
-        return `${days} day${days === 1 ? '' : 's'} to go. ${nCards(todo)} still open, which is ${Math.ceil(todo / days)} a day or ${recaps} recap${recaps === 1 ? '' : 's'} of ${size}.`;
+        const size = deckConfig.session.recapSize, recaps = Math.ceil(todo / (openIn || size));
+        return `${nDays(days)} to go. ${nCards(todo)} still open, which is ${Math.ceil(todo / days)} a day or ${recaps} recap${recaps === 1 ? '' : 's'} of ${size}.`;
+    }
+    // One recap a day is enough only if it holds what comes due in a day. In a simulated retake of 176
+    // cards, a 7-day cap left about 86 overdue for good, and 14 days cleared the pile. So when the
+    // load doesn't fit, this offers the change that makes it fit. Nothing changes until it is pressed.
+    function loadTip() {
+        const n = testedCards().length, cap = deckConfig.srs.maxIntervalDays, size = deckConfig.session.recapSize, days = daysTo(deckRound.exam);
+        const perDay = d => Math.ceil(n / d);
+        if (perDay(cap) <= size || (days !== null && days >= 0 && days <= 21)) return '';   // too close to the exam for a wider cap to help
+        if (cap < 14) return `With an interval cap of ${cap} days this deck needs about ${perDay(cap)} cards a day, more than one recap holds. At 14 days it needs about ${perDay(14)}. <button type="button" class="cb-link" onclick="useCap(14)">Use 14 days</button>`;
+        const fit = [15, 25].find(k => k >= perDay(cap)) || 25;
+        return size < fit ? `This deck needs about ${perDay(cap)} cards a day, more than a recap of ${size} holds. <button type="button" class="cb-link" onclick="setRecapSize(${fit})">Use ${fit} a recap</button>` : '';
     }
 
     // ---- the panel on the Study screen ----
@@ -4409,64 +4600,95 @@
         return `<div class="cb-bar" role="img" aria-label="${label}">${CB_KEYS.filter(([k]) => t[k]).map(([k, name]) => `<i class="cb-${k}" style="flex-grow:${t[k]}" title="${t[k]} ${name}"></i>`).join('')}</div>`;
     }
 
+    // What the panel offers while no fresh start is running: '' for nothing.
+    function offerKind(p = currentPlan(true)) {
+        if (roundActive() || !flashcards.length) return '';
+        const dismissed = deckMeta.freshDismissed && Date.now() - timeOf(deckMeta.freshDismissed) < 20 * 3600000;
+        if (p.next === 'final' && (offerFresh || !dismissed)) return 'final';
+        return offerFresh || (p.next === 'fresh' && !dismissed) ? 'fresh' : '';
+    }
+
     function renderComeback() {
         const el = document.getElementById('comebackPanel'), cardEl = document.getElementById('studyCard');
         if (!el || !cardEl) return;
-        const away = daysSinceStudied(), due = flashcards.filter(c => isCardDue(c)).length;
-        const dismissed = deckMeta.freshDismissed && Date.now() - timeOf(deckMeta.freshDismissed) < 20 * 3600000;
-        const offer = !roundActive() && flashcards.length > 0
-            && (offerFresh || (!dismissed && away !== null && away >= AWAY_DAYS && due > deckConfig.session.recapSize));
-        const show = currentMode === 'study' && !currentCard && (roundActive() || offer);
+        const plan = currentPlan(true), offer = offerKind(plan);
+        const show = currentMode === 'study' && !currentCard && (roundActive() || !!offer);
         el.style.display = show ? 'block' : 'none';
         cardEl.style.display = show && !studyNotice ? 'none' : '';
         if (!show) return;
         const openChapters = !!(el.querySelector('.cb-chapters') && el.querySelector('.cb-chapters').open);
-        el.innerHTML = roundActive() ? roundPanelHtml(away) : offerPanelHtml(away, due);
+        el.innerHTML = roundActive() ? roundPanelHtml(plan) : offerPanelHtml(offer, plan);
         const ch = el.querySelector('.cb-chapters');
         if (ch) ch.open = openChapters;
     }
 
-    function offerPanelHtml(away, due) {
-        const long = away !== null && away >= AWAY_DAYS;
-        return `<h2>${long ? `${away} days since you last studied this deck` : 'Start this deck fresh'}</h2>
-            <p>${due ? `${due} card${due === 1 ? ' is' : 's are'} due. ` : ''}A fresh start puts that at zero and lets you recheck the deck in sessions of ${deckConfig.session.recapSize}, beginning with cards you found easy. Your ratings, streaks and notes all stay.</p>
-            <div class="cb-row"><button type="button" class="cb-main" onclick="startFresh()">Start fresh</button>
-                <button type="button" class="cb-plain" onclick="dismissFresh()">Not now</button></div>`;
+    // One button: its name, when to use it in brackets, and what it holds. The one to do next is filled in.
+    function actHtml(title, when, holds, click, { next = false, off = false } = {}) {
+        return `<button type="button" class="cb-act${next ? ' cb-act-main' : ''}" onclick="${click}"${off ? ' disabled' : ''}><span class="cb-act-name"><b>${title}</b> <em>(${escapeHtml(when)})</em></span><span class="cb-act-holds">${holds}</span></button>`;
+    }
+    function sweepMinutes(n) { return deckMeta.sweepSecs && n ? `. About ${Math.max(1, Math.round(n * deckMeta.sweepSecs / 60))} min at your pace` : ''; }
+
+    function offerPanelHtml(kind, p) {
+        const later = '<div class="cb-row cb-later"><button type="button" class="cb-plain" onclick="dismissFresh()">Not now</button></div>';
+        if (kind === 'final') return `<h2>${p.exam === 0 ? 'Exam today' : `Exam in ${nDays(p.exam)}`}</h2>
+            <p>Go through every front once more and fix what is gone. The count starts from zero. Your ratings, streaks and notes stay.</p>
+            <div class="cb-acts">${actHtml('Find what I forgot', 'start here', `${nCards(p.seen)}, fronts only: know it, not sure or forgot${sweepMinutes(p.seen)}`, 'checkAgain()', { next: true })}</div>${later}`;
+        const again = !!(deckRound && deckRound.retake), size = deckConfig.session.recapSize;
+        const acts = [
+            actHtml('Start fresh', 'after a break', `A recap of ${size} a day, beginning with cards you found easy, until the whole deck is rechecked`, 'startFresh(false)', { next: !again }),
+            actHtml('Start a retake', 'doing the module again', `Find what you forgot from last time, fix it, then a recap of ${size} a day until the exam`, 'startFresh(true)', { next: again })
+        ];
+        return `<h2>${p.away !== null && p.away >= AWAY_DAYS ? `${p.away} days since you last studied this deck` : 'Start this deck fresh'}</h2>
+            <p>${p.due ? `${p.due} card${p.due === 1 ? ' is' : 's are'} due. Both of these put that at zero.` : 'Both of these recheck the deck from zero.'} Your ratings, streaks and notes all stay.</p>
+            <div class="cb-acts">${(again ? acts.reverse() : acts).join('')}</div>${later}`;
     }
 
-    function roundPanelHtml(away) {
-        const t = tallyRound(testedCards());
+    // What a recap holds, in words: "15 cards: 5 you know, 5 never done, 5 shaky".
+    function recapText(cards, where) {
+        const n = { know: 0, undone: 0, shaky: 0 };
+        cards.forEach(c => { const g = recapGroup(c); n[g === 'undone' || g === 'shaky' ? g : 'know']++; });
+        const parts = [['know', 'you know'], ['undone', 'never done'], ['shaky', 'shaky']].filter(([k]) => n[k]);
+        if (!parts.length) return `Nothing to recheck and nothing due${where}`;
+        return parts.length === 1 ? `${nCards(cards.length)}${where}, ${{ know: 'all ones you know', undone: 'all never done', shaky: 'all shaky' }[parts[0][0]]}`
+            : `${nCards(cards.length)}${where}: ${parts.map(([k, name]) => `${n[k]} ${name}`).join(', ')}`;
+    }
+
+    function roundPanelHtml(whole) {
+        const t = tallyRound(testedCards()), p = currentPlan(), hint = studyHints(p), away = whole.away;
         const sel = document.getElementById('studySectionFilter'), section = sel ? sel.value : 'all';
         const where = section === 'all' ? '' : ` in ${SUBJECT.sectionLabel} ${escapeHtml(section)}`;
-        const n = { recap: sessionPool('recap').length, sweep: sessionPool('sweep').length, fix: sessionPool('fix').length };
-        const size = Math.min(deckConfig.session.recapSize, n.recap);
-        const mins = deckMeta.sweepSecs ? Math.max(1, Math.round(n.sweep * deckMeta.sweepSecs / 60)) : 0;
+        const recap = recapCards(), openIn = recap.filter(c => { const k = checkOf(c); return !k || k.v !== 'solid'; }).length;
         const started = new Date(deckRound.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-        const done = !t.left;
-        const act = (scope, on, title, sub, main) => on
-            ? `<button type="button" class="cb-act${main ? ' cb-act-main' : ''}" onclick="startReview('${scope}')"><b>${title}</b><span>${sub}</span></button>` : '';
+        const done = !t.left, retake = deckRound.retake, link = (text, click) => `<button type="button" class="cb-link" onclick="${click}">${text}</button>`;
+        const fronts = 'fronts only: know it, not sure or forgot';
+        const act = {
+            finish: () => actHtml('Finish and go back to normal reviews', 'every card is rechecked', 'Review Due every day from here', 'endFresh(true)', { next: true }),
+            sweep: () => p.sweep && p.next !== 'final' ? actHtml('Find what I forgot', hint.sweep, `${nCards(p.sweep)}${where}, ${fronts}${sweepMinutes(p.sweep)}`, "startReview('sweep')", { next: p.next === 'sweep' })
+                : actHtml('Find what I forgot', hint.sweep, `${nCards(whole.seen)} from zero, ${fronts}${sweepMinutes(whole.seen)}`, 'checkAgain()', { next: p.next === 'final', off: !whole.seen }),
+            fix: () => actHtml('Fix shaky and forgotten', hint.fix, p.fix ? `${nCards(p.fix)}${where} with the answers${p.fix > p.size ? '. Stop whenever you like, the rest wait here' : ''}` : 'The ones you were not sure of or forgot, with the answers', "startReview('fix')", { next: p.next === 'fix', off: !p.fix }),
+            recap: () => actHtml('Fast recap', hint.recap, recapText(recap, where), "startReview('recap')", { next: p.next === 'recap', off: !recap.length })
+        };
 
         let h = '';
-        if (lastSession) h += `<div class="cb-last"><b>${escapeHtml(lastSession.title)}.</b> ${escapeHtml(lastSession.line)}</div>`;
-        else if (t.checked && away !== null && away >= AWAY_DAYS) h += `<div class="cb-last"><b>${away} days since you last studied.</b> Cards rechecked before that are due again as normal. <button type="button" class="cb-link" onclick="startFresh()">Count from zero again</button></div>`;
-        h += `<h2>${done ? `All ${nCards(t.total)} rechecked` : `${t.checked} of ${nCards(t.total)} rechecked`}</h2>${recheckBar(t)}
+        if (lastSession) h += `<div class="cb-last"><b>${escapeHtml(lastSession.title)}.</b> ${escapeHtml(lastSession.line)}${p.next === 'rest' && p.today >= p.target ? ' That is enough for today.' : ''}</div>`;
+        else if (t.checked && away !== null && away >= AWAY_DAYS && p.next !== 'final') h += `<div class="cb-last"><b>${away} days since you last studied.</b> Cards rechecked before that are due again as normal. ${link('Count from zero again', 'startFresh()')}</div>`;
+        h += `<h2>${retake ? 'Retake: ' : ''}${done ? `${retake ? 'all' : 'All'} ${nCards(t.total)} rechecked` : `${t.checked} of ${nCards(t.total)} rechecked`}</h2>${recheckBar(t)}
               <ul class="cb-key">${CB_KEYS.filter(([k]) => t[k]).map(([k, name]) => `<li><i class="cb-${k}"></i>${t[k]} ${name}</li>`).join('')}</ul>
-              <div class="cb-acts">
-                ${act('recap', n.recap, 'Fast recap', `${size} of ${n.recap} left${where}: easy ones first, then never done, then shaky`, true)}
-                ${act('sweep', n.sweep, 'Find what I forgot', `${nCards(n.sweep)}${where}, fronts only: know it, not sure or forgot${mins ? `. About ${mins} min at your pace` : ''}`)}
-                ${act('fix', n.fix, 'Fix shaky and forgotten', `${nCards(n.fix)}${where}, answers and all`, !n.recap)}
-              </div>`;
-        if (!n.recap && !done) h += `<p class="cb-small">Nothing left to recheck${where}. Pick another chapter below or All ${SUBJECT.sectionLabelPlural}.</p>`;
+              <div class="cb-acts">${(p.next === 'finish' ? ['finish'].concat(p.fix ? ['fix'] : []) : p.order).map(k => act[k]()).join('')}</div>`;
+        if (t.left && !p.sweep && !p.undone) h += `<p class="cb-small">${p.total ? 'Nothing left to recheck' : 'No cards'}${where}. Pick another chapter below or All ${SUBJECT.sectionLabelPlural}.</p>`;
         h += `<div class="cb-row cb-opts">
                 <span class="cb-sizes" role="group" aria-label="Cards in a recap">Recap size ${[10, 15, 25].map(k => `<button type="button" class="${deckConfig.session.recapSize === k ? 'active' : ''}" aria-pressed="${deckConfig.session.recapSize === k}" onclick="setRecapSize(${k})">${k}</button>`).join('')}</span>
                 <label class="cb-exam">Exam on <input type="date" value="${escapeHtml(deckRound.exam)}" onchange="setExamDate(this.value)"></label>
-                <span class="cb-pace">${examLine(t)}</span>
+                <span class="cb-pace">${examLine(t, openIn) || '(set it to see how many cards a day you need)'}</span>
               </div>`;
+        const tip = loadTip();
+        if (tip) h += `<p class="cb-small">${tip}</p>`;
         const groups = sortChapters(chapters).map(c => ({ c, t: tallyRound(testedCards().filter(x => String(x.section) === String(c.number))) })).filter(g => g.t.total);
         if (groups.length > 1) h += `<details class="cb-chapters"><summary>By ${SUBJECT.sectionLabel.toLowerCase()}</summary>${groups.map(({ c, t: k }) =>
             `<button type="button" class="cb-ch${String(c.number) === String(section) ? ' active' : ''}" onclick="targetChapter(${escapeHtml(JSON.stringify(String(c.number)))})" title="Study only this ${SUBJECT.sectionLabel.toLowerCase()}">
                 <span class="cb-ch-name">${escapeHtml(c.number)} ${escapeHtml(c.title)}</span>${recheckBar(k)}<span class="cb-ch-n">${k.checked} of ${k.total}</span></button>`).join('')}</details>`;
-        h += `<div class="cb-foot">Started ${started}. <button type="button" class="cb-link" onclick="endFresh(${done})">${done ? 'Finish and go back to normal reviews' : 'End fresh start'}</button></div>`;
+        h += `<div class="cb-foot">${retake ? 'Retake started' : 'Started'} ${started}. ${done && !retake ? '' : link(retake ? 'End the retake' : 'End fresh start', 'endFresh(false)')}
+                ${retake ? link('Make it an ordinary fresh start', 'setRetake(false)') : link('Make it a retake', 'setRetake(true)')}</div>`;
         return h;
     }
 
@@ -5155,8 +5377,9 @@
         const chLabel = section === 'all' ? '' : ` (${SUBJECT.sectionLabel} ${escapeHtml(section)})`;
         document.getElementById('targetDesc').textContent = section === 'all' ? '' : chapterDesc(section);
 
-        const dueAll = count('due'), dueEverywhere = count('due_all_chapters');
-        let html = `<button class="btn-primary" onclick="startReview('due')">📚 Review Due${chLabel} (${dueAll})</button>`;
+        const dueAll = count('due'), dueEverywhere = count('due_all_chapters'), hint = studyHints(currentPlan(), offerKind());
+        const withHint = (n, when) => `(${n}${n && when ? `, ${when}` : ''})`;
+        let html = `<button class="btn-primary" onclick="startReview('due')">📚 Review Due${chLabel} ${withHint(dueAll, hint.due)}</button>`;
         // Fast "Review All Due across all chapters" button if viewing a specific chapter
         if (section !== 'all' && dueEverywhere > dueAll) {
             html += `<button class="btn-primary" style="background:#0f3460;" onclick="startReview('due_all_chapters')" title="Fast review of all due cards across every chapter">⚡ All Chapters Due (${dueEverywhere})</button>`;
@@ -5168,7 +5391,7 @@
         });
         // With a fresh start running, the recap button is on its panel.
         const recap = Math.min(deckConfig.session.recapSize, count('recap'));
-        if (!roundActive() && recap) html += `<button class="btn-secondary" onclick="startReview('recap')" title="Cards you found easy first, then never done, then shaky, with open-ended cards mixed in">⏩ Fast Recap (${recap})</button>`;
+        if (!roundActive() && recap) html += `<button class="btn-secondary" onclick="startReview('recap')" title="Cards you found easy first, then never done, then shaky, with open-ended cards mixed in">⏩ Fast Recap ${withHint(recap, dueAll > recap ? hint.short : '')}</button>`;
         row.innerHTML = html;
 
         const fyi = count('optional'), on = deckConfig.session.includeFyi;
@@ -5272,13 +5495,12 @@
 
     // ============ STUDY / REVIEW ============
     function startReview(scope) {
-        let cards = sessionPool(scope);
-        if (scope === 'recap') cards = buildRecap(cards, deckConfig.session.recapSize);
-        else if (scope === 'sweep') cards = sweepOrder(cards);
+        let cards = scope === 'recap' ? recapCards() : sessionPool(scope);
+        if (scope === 'sweep') cards = sweepOrder(cards);
         else if (scope === 'fix') {
             const lost = c => checkOf(c).v === 'forgot';
             cards = orderCards(cards.filter(lost)).concat(orderCards(cards.filter(c => !lost(c))));
-        } else cards = orderCards(cards);
+        } else if (scope !== 'recap') cards = orderCards(cards);
 
         if (cards.length === 0) {
             const section = document.getElementById('studySectionFilter').value;
@@ -5973,11 +6195,16 @@
                 <p><b>All decks</b> (at the bottom of the page, or the pink box in Advanced) lists every deck in this browser with its cards due and when you last studied it. From there you can open, export or delete any of them, or make a new one. Cards left by an older app, such as the first German one, have a <b>Load</b> button that copies them into the deck you have open.</p>
                 <p><b>One file is enough.</b> Cards live in the browser and not in the HTML file, so <b>Open</b> shows any deck in the file you are using. It doesn't matter where the other files are, and only this one needs updating. Separate files named after a module still work the same as before.</p>
                 <p><b>Subject or Language?</b> Every deck is one or the other, set under Advanced → Study and shown at the bottom of the page. A Language deck colours der, die and das (and el and la) and can ask for the word from its meaning. A Subject deck does neither.</p>`],
-            ['Coming back after a break', `
-                <p>No card waits longer than ${escapeHtml(String(S.maxIntervalDays))} days, so after a break the whole deck is due at once. <b>Fresh Start</b> (top right, and offered by itself after ${AWAY_DAYS} days away) puts that at zero and counts how much of the deck you have rechecked. Nothing is wiped: ratings, streaks and notes stay, and each card returns to normal scheduling once it is rechecked.</p>
-                <p><b>Fast Recap</b> is a short session of ${escapeHtml(String(deckConfig.session.recapSize))}: cards you found easy, then ones you have never done, then shaky ones, with open-ended cards mixed in. It also works without a fresh start.</p>
+            ['Which one to use, and when', `
+                <p>The brackets beside the study buttons say when to use each one, and the white button is the one to do next. <b>All decks</b> shows the next step for every deck, so you can see which one needs you.</p>
+                <p><b>Review Due</b> is for every day, on a deck you are keeping up with. <b>Fast Recap</b> is for when you are short on time.</p>
+                <p><b>Fresh Start</b> (top right, and offered by itself after ${AWAY_DAYS} days away) has two ways in. <b>Start fresh</b> is for after a break: a recap a day until the whole deck is rechecked. <b>Start a retake</b> is for doing the module again: Find what I forgot, then Fix shaky and forgotten, then a recap a day until the exam.</p>
+                <p><b>Study All</b> and the buttons beside it are extra practice at any time, such as one chapter the night before a quiz.</p>`],
+            ['Fresh starts and retakes', `
+                <p>No card waits longer than ${escapeHtml(String(S.maxIntervalDays))} days, so after a break the whole deck is due at once. A fresh start or a retake puts that at zero and counts how much of the deck you have rechecked. Nothing is wiped: ratings, streaks and notes stay, and each card returns to normal scheduling once it is rechecked.</p>
+                <p><b>Fast Recap</b> is a short session of ${escapeHtml(String(deckConfig.session.recapSize))}: cards you know, then ones you have never done, then shaky ones, with open-ended cards mixed in. During a fresh start it also takes cards that have come due again, so one recap a day is enough to keep going.</p>
                 <p><b>Find what I forgot</b> shows fronts only. Say Know it, Not sure or Forgot, one tap a card, and you end up with an exact list instead of a feeling. It finds the gaps but does not close them, so go on to <b>Fix shaky and forgotten</b>. Cards you say you know still come back for a real test within ${escapeHtml(String(S.maxIntervalDays))} days.</p>
-                <p>Set an <b>exam date</b> to see how many cards a day gets through everything still open. In Browse, the status filter can show, or print, just the shaky and forgotten ones.</p>`],
+                <p>Set an <b>exam date</b> to see how many cards a day gets through everything still open. In the last week the app asks for one more full check. If the deck needs more cards a day than one recap holds, it offers a 14-day interval cap or a bigger recap. In Browse, the status filter can show, or print, just the shaky and forgotten ones.</p>`],
             ['Adding cards and graphs', `
                 <p>Use the Add tab. Pick the card type and a chapter. For a new chapter, choose <b>＋ Create New Chapter…</b> in the Chapter drop-down. If you enter a Concept term or Quiz/OEQ question that already exists, the app offers to update the existing card in-place while keeping your SRS review timer.</p>
                 <p><b>Concept</b> cards hold a term and its explanation, with optional examples and notes. They also feed Match.</p>
@@ -6045,8 +6272,8 @@
           text: () => `Wrap required key points in <code>**double asterisks**</code>, and add accepted synonyms with a pipe like <code>**gains heat|absorbs heat**</code>. The Hint box below puts a red <b>?</b> on the card for exam formulas.` },
         { mode: 'study', target: () => document.getElementById('studyReviewButtons'), title: 'Choosing what to study',
           text: () => `Pick a chapter or All Chapters. The first row is what is due. The second row is for practising any time. Each button shows exactly how many cards it holds, and whether FYI cards are among them.` },
-        { mode: 'study', target: () => document.querySelector('.top-right-actions button[onclick="openFreshStart()"]'), title: 'Coming back after a break',
-          text: () => `<b>Fresh Start</b> sets the overdue pile to zero without wiping your ratings. You then recheck the deck in short recaps, starting with cards you found easy, or run through the fronts to find exactly what you forgot.` },
+        { mode: 'study', target: () => document.querySelector('.top-right-actions button[onclick="openFreshStart()"]'), title: 'Coming back, or doing a module again',
+          text: () => `<b>Fresh Start</b> sets the overdue pile to zero without wiping your ratings, after a break or for a retake. The brackets say when to use each button, and the white one is what to do next.` },
         { mode: 'study', target: () => document.getElementById('studyCard'), title: 'Studying & rating',
           text: () => `Click the card or press ${tourKey('flip')} to flip, then rate with ${tourKey('rateAgain')} ${tourKey('rateHard')} ${tourKey('rateGood')} ${tourKey('rateEasy')}, or press ${tourKey('skip')} to Skip without changing the card's due date.` },
         { mode: 'browse', target: () => document.getElementById('filterBar'), title: 'Search, Filter Popup & Multi-Select',
@@ -7624,7 +7851,7 @@
             }
             added = r.added; updated = r.updated; removed = r.removed; skipped = r.keptLocal + r.same;
             // The fresh start travels too: whichever device changed it last wins.
-            const theirs = sanitizeRound(raw.round);
+            const theirs = sanitizeRound(keepRetake(raw.round, deckRound));
             if (theirs && (!deckRound || timeOf(theirs.updatedAt) > timeOf(deckRound.updatedAt))) deckRound = theirs;
             refreshStatusFilter();
         } else {
@@ -8012,22 +8239,24 @@
         return out;
     }
 
+    const isRetake = d => !!(d.plan && d.plan.retake);
     async function listAllDecks() {
         const all = await idbAll(), pics = {};
         all.forEach(r => { if (r && String(r.ns).endsWith('::bg')) pics[r.ns.slice(0, -4)] = r.bg ? r.bg.length : 0; });
-        const decks = all.filter(isDeckRecord).map(r => ({
+        const decks = all.filter(isDeckRecord).map(withKept).map(r => ({
             ns: r.ns, rec: r, cards: Array.isArray(r.cards) ? r.cards : [], chapters: Array.isArray(r.chapters) ? r.chapters : [],
             title: r.meta && r.meta.title ? r.meta.title : '', url: r.fileUrl || '', size: JSON.stringify(r).length + (pics[r.ns] || 0)
         }));
         const known = new Set(decks.map(d => d.ns));
         return decks.concat(oldStorageDecks(known)).map(d => {
-            const now = Date.now();
-            const last = d.cards.reduce((m, c) => Math.max(m, timeOf(c && c.lastReview), c && c.check ? timeOf(c.check.at) : 0), 0);
-            // Cards a fresh start has set aside aren't due, the same as inside that deck.
-            const round = d.rec && d.rec.round && !d.rec.round.endedAt ? d.rec.round.id : null;
-            const due = d.old && !d.key.startsWith('flashcards_') ? null : d.cards.filter(c => !c.optional && timeOf(c.nextReview) <= now && !(round && !(c.check && c.check.r === round))).length;
-            return Object.assign(d, { last, due });
-        }).filter(d => d.cards.length || d.ns === DECK_NS).sort((a, b) => (b.ns === DECK_NS) - (a.ns === DECK_NS) || a.ns.localeCompare(b.ns, undefined, { numeric: true }));
+            const last = d.cards.reduce((m, c) => (c ? Math.max(m, lastTouched(c)) : m), 0);
+            // The same rules as inside that deck, so the count due and the next step match what it shows.
+            const session = d.rec && d.rec.config && d.rec.config.session;
+            const plan = d.old && !d.key.startsWith('flashcards_') ? null
+                : studyPlan({ cards: d.cards, round: d.rec ? sanitizeRound(d.rec.round) : null, size: (session && session.recapSize) || DEFAULT_CONFIG.session.recapSize });
+            return Object.assign(d, { last, plan, due: plan ? plan.due : null });
+        }).filter(d => d.cards.length || d.ns === DECK_NS)
+            .sort((a, b) => (b.ns === DECK_NS) - (a.ns === DECK_NS) || isRetake(b) - isRetake(a) || a.ns.localeCompare(b.ns, undefined, { numeric: true }));
     }
 
     const sizeText = n => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -8069,9 +8298,9 @@
             const place = foreign ? `Left by an older app. Load copies its cards into ${DECK_NS} and leaves this list as it is.`
                 : here ? (IS_GUEST ? `Open here in ${appFileName()}` : filePlace(hereUrl())) : d.url ? `Last opened from ${filePlace(d.url)}` : '';
             return `<div class="deck-row${here ? ' here' : ''}" data-deck="${id}">
-                <div class="deck-row-name"><b>${escapeHtml(d.ns)}</b>${d.title && d.title !== d.ns ? ` <span>${escapeHtml(d.title)}</span>` : ''}${here ? '<em>this deck</em>' : ''}${language ? '<em class="lang">language</em>' : ''}</div>
+                <div class="deck-row-name"><b>${escapeHtml(d.ns)}</b>${d.title && d.title !== d.ns ? ` <span>${escapeHtml(d.title)}</span>` : ''}${here ? '<em>this deck</em>' : ''}${isRetake(d) ? '<em class="retake">retake</em>' : ''}${language ? '<em class="lang">language</em>' : ''}</div>
                 <dl><div><dt>Cards</dt><dd>${d.cards.length}</dd></div><div><dt>Due</dt><dd>${d.due === null ? 'n/a' : d.due}</dd></div><div><dt>Studied</dt><dd>${agoText(d.last)}</dd></div><div><dt>Size</dt><dd>${sizeText(d.size)}</dd></div></dl>
-                <div class="deck-row-place">${escapeHtml(place)}</div>
+                <div class="deck-row-info">${d.plan && nextText(d.plan) ? `<div class="deck-row-next">${escapeHtml(nextText(d.plan))}</div>` : ''}<div class="deck-row-place">${escapeHtml(place)}</div></div>
                 <div class="deck-row-acts">
                     ${here || foreign ? '' : `<a class="settings-btn" href="${escapeHtml(deckUrl(d.ns))}" target="deck_${escapeHtml(d.ns)}">Open</a>`}
                     ${foreign ? `<button type="button" class="settings-btn" data-act="load">Load into ${escapeHtml(DECK_NS)}</button>` : ''}
